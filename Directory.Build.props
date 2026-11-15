@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Windows is the primary build. Opt into the legacy Android path explicitly. -->
+    <BuildForWindows Condition="'$(BuildForWindows)' == ''">true</BuildForWindows>
+  </PropertyGroup>
+</Project>
