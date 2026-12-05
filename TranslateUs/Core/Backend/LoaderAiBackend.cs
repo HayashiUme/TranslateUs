@@ -34,10 +34,12 @@ public sealed class LocalAiBackend : IDisposable
         if (!IsReady) return null;
         try
         {
-            string? result = await LocalModel.GenerateAsync(prefix + suffix,
+            string? result = await LocalModel.ChatAsync(new[]
+                { new ChatMessage("user", prefix + suffix) },
                 new(MaxTokens: maxTokens, Temperature: temperature,
-                    Stop: new[] { "<|im_end|>", "<|im_start|>", "<｜hy_place▁holder▁no▁2｜>" },
-                    CachePrompt: false, TopP: 0.6f, TopK: 20, RepeatPenalty: 1.05f), ct);
+                    Stop: new[] { "<｜hy_place▁holder▁no▁2｜>" },
+                    // Only the matching prefix is reused; each request still contains one fresh message.
+                    CachePrompt: true, TopP: 0.6f, TopK: 20, RepeatPenalty: 1.05f), ct);
             return string.IsNullOrWhiteSpace(result) ? null : result;
         }
         catch (OperationCanceledException) { return null; }
@@ -58,10 +60,11 @@ public sealed class LocalAiBackend : IDisposable
                 Translator.GetClientLanguageName(sourceLang), Translator.GetClientLanguageName(targetLang),
                 SlangCache.Get(sourceLang), SlangCache.Get(targetLang));
             using var ct = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            await LocalModel.GenerateAsync(prefix + "Hello",
+            await LocalModel.ChatAsync(new[]
+                { new ChatMessage("user", prefix + PromptBuilder.BuildLocalModelSuffix("Hello")) },
                 new(MaxTokens: 8, Temperature: 0.7f, Stop: new[] { "<｜hy_place▁holder▁no▁2｜>" },
-                    CachePrompt: false, TopP: 0.6f, TopK: 20, RepeatPenalty: 1.05f), ct.Token);
-            Main.Logger.LogInfo("[LocalAI] ULMLoader health check complete.");
+                    CachePrompt: true, TopP: 0.6f, TopK: 20, RepeatPenalty: 1.05f), ct.Token);
+            Main.Logger.LogInfo("[LocalAI] Prompt cache warmup request complete.");
         }
         catch (Exception ex) { Main.Logger.LogWarning($"[LocalAI] Warmup failed: {ex.Message}"); }
         finally { IsWarmingUp = false; }

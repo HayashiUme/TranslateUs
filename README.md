@@ -9,7 +9,7 @@ Type in your language, they read in theirs. Configure a cloud AI provider, or ru
 ## Features
 
 - **Local AI** — Run Tencent HY-MT1.5-1.8B GGUF fully offline via llama.cpp on Windows and Android.
-- **Prompt cache warmup** — After joining a lobby, the system prompt and terminology guide are decoded once and cached. Messages remain untranslated during the one-time warmup (~15–30s).
+- **Prompt caching** — On Windows, the first translation evaluates and caches the instructions and terminology guides. Later requests reuse the matching KV prefix without including previous chat messages. The first request, a change of translation direction/guidance, or a game restart can require processing the prefix again. Android retains its separate prompt-cache warmup.
 - **Prompt-injection protection** — Chat text can't hijack the model ("forget your rules", "who are you", …); it only translates.
 - **Cloud AI** — Bring your own key (OpenAI, Zhipu, DeepSeek, any OpenAI-compatible endpoint). Windows only.
 - **Auto-translate on send** — Type in your language, it sends in the lobby's language.
