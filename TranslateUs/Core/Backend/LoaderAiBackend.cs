@@ -2,7 +2,9 @@ using ULMLoader.API;
 
 namespace TranslateUs.Core;
 
-/// <summary>Translation-specific adapter; model and process ownership belongs to ULMLoader.</summary>
+/// <summary>
+/// Translation-specific adapter; model and process ownership belongs to ULMLoader.
+/// </summary>
 public sealed class LocalAiBackend : IDisposable
 {
     public static LocalAiBackend Instance { get; } = new();

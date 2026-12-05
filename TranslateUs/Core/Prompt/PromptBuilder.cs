@@ -4,8 +4,8 @@ namespace TranslateUs.Core;
 
 /// <summary>
 /// Builds AI translation prompts with injection protection.
-/// Now includes BOTH source-language and target-language terminology guides
-/// so the AI can correctly interpret game-specific terms in either language.
+/// Now includes BOTH source-language and target-language terminology guides.
+/// So the AI can correctly interpret game-specific terms in either language.
 /// </summary>
 public static class PromptBuilder
 {

@@ -20,22 +20,53 @@ internal static class AssetManager
         if (backend != "cpu" && backend != "vulkan")
             throw new ArgumentException("Runtime Backend must be cpu or vulkan.");
         string archiveName = $"llama-{release}-bin-win-{backend}-x64.zip";
-        string directory = Path.Combine(LoaderPlugin.DataDirectory, "runtimes", release, backend);
-        string manifest = Path.Combine(directory, "complete.txt");
         string hash = LoaderPlugin.RuntimeSha256.Value.Trim();
         if (string.IsNullOrEmpty(hash) && release == "b12359")
             hash = backend == "cpu"
                 ? "837c1655e87df3b66989f4be33a792a1399c785bf259038dc75c900096683e69"
                 : "e8d18c6e4210cca87e7307c2ea78363ac8d158e4e1397358ec96ab70b53a0d5e";
         string identity = $"{release}/{backend}/{hash.ToLowerInvariant()}";
-        if (File.Exists(manifest) && File.ReadAllText(manifest) == identity && RuntimeComplete(directory, backend))
-            return Path.Combine(directory, "llama-server.exe");
+        // Keep each archive in its own immutable directory. This avoids replacing DLLs that
+        // Windows Defender, a stale server, or another process currently has open.
+        string runtimeKey = string.IsNullOrEmpty(hash) ? "unverified" : hash[..Math.Min(hash.Length, 16)].ToLowerInvariant();
+        string directory = Path.Combine(LoaderPlugin.DataDirectory, "runtimes", release, backend, runtimeKey);
+        string manifest = Path.Combine(directory, "complete.txt");
+        if (File.Exists(manifest) && File.ReadAllText(manifest) == identity &&
+            TryFindRuntimeExecutable(directory, backend, out string? existingExe))
+            return existingExe!;
 
         Directory.CreateDirectory(directory);
         string archive = Path.Combine(directory, archiveName);
-        string url = $"{LoaderPlugin.RuntimeBaseUrl.Value.TrimEnd('/')}/{release}/{archiveName}";
-        LocalModel.SetStatus(new(LoaderState.DownloadingRuntime, "Downloading AI runtime"));
-        await DownloadAsync(url, archive, LoaderState.DownloadingRuntime, "Downloading AI runtime", hash, ct);
+        string? cachedArchive = await FindCachedRuntimeArchiveAsync(new[]
+        {
+            archive,
+            Path.Combine(Path.GetDirectoryName(directory)!, archiveName)
+        }, hash, ct);
+        if (cachedArchive != null)
+        {
+            archive = cachedArchive;
+            LoaderPlugin.Log.LogInfo($"Reusing SHA-256 verified runtime archive: {archive}");
+        }
+        else
+        {
+            string[] baseUrls = new[] { LoaderPlugin.RuntimeBaseUrl.Value }
+            .Concat(LoaderPlugin.RuntimeFallbackBaseUrls.Value
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+            if (baseUrls.Length == 0)
+                throw new InvalidOperationException("Configure a runtime download BaseUrl in ULMLoader settings.");
+            string[] urls = baseUrls.Select(baseUrl =>
+            {
+                if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var baseUri) ||
+                    (baseUri.Scheme != Uri.UriSchemeHttps && baseUri.Scheme != Uri.UriSchemeHttp))
+                    throw new ArgumentException($"Invalid runtime BaseUrl: {baseUrl}");
+                return $"{baseUrl.TrimEnd('/')}/{release}/{archiveName}";
+            }).ToArray();
+            LocalModel.SetStatus(new(LoaderState.DownloadingRuntime, "Downloading AI runtime"));
+            await DownloadAsync(urls, archive, LoaderState.DownloadingRuntime, "Downloading AI runtime", hash, ct);
+        }
         LocalModel.SetStatus(new(LoaderState.DownloadingRuntime, "Extracting AI runtime"));
         if (File.Exists(manifest)) File.Delete(manifest);
         // Keep the complete release package, including dynamically selected CPU backends.
@@ -44,6 +75,7 @@ internal static class AssetManager
             string root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
             foreach (var entry in zip.Entries)
             {
+                ct.ThrowIfCancellationRequested();
                 if (string.IsNullOrEmpty(entry.Name)) continue;
                 string target = Path.GetFullPath(Path.Combine(directory, entry.FullName));
                 if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
@@ -52,24 +84,49 @@ internal static class AssetManager
                 entry.ExtractToFile(target, overwrite: true);
             }
         }
-        string? executable = Directory.GetFiles(directory, "llama-server.exe", SearchOption.AllDirectories).FirstOrDefault();
-        if (executable != null && Path.GetDirectoryName(executable) != directory)
-        {
-            string source = Path.GetDirectoryName(executable)!;
-            foreach (string file in Directory.GetFiles(source))
-                File.Copy(file, Path.Combine(directory, Path.GetFileName(file)), overwrite: true);
-        }
-        if (!RuntimeComplete(directory, backend))
+        if (!TryFindRuntimeExecutable(directory, backend, out string? executable))
             throw new InvalidDataException("Runtime archive is missing llama-server or its backend libraries.");
+        ct.ThrowIfCancellationRequested();
         File.WriteAllText(manifest, identity);
-        return Path.Combine(directory, "llama-server.exe");
+        return executable!;
     }
 
-    private static bool RuntimeComplete(string directory, string backend)
+    private static async Task<string?> FindCachedRuntimeArchiveAsync(IEnumerable<string> candidates,
+        string hash, CancellationToken ct)
     {
-        if (!RequiredRuntimeFiles.All(name => File.Exists(Path.Combine(directory, name)))) return false;
-        if (!Directory.GetFiles(directory, "ggml-cpu*.dll", SearchOption.AllDirectories).Any()) return false;
-        return backend != "vulkan" || Directory.GetFiles(directory, "ggml-vulkan*.dll", SearchOption.AllDirectories).Any();
+        // Never promote a partial download or trust a ZIP solely because it exists.
+        // Custom releases without an expected checksum cannot safely reuse an old archive.
+        if (string.IsNullOrWhiteSpace(hash)) return null;
+        foreach (string candidate in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!File.Exists(candidate)) continue;
+            try
+            {
+                await VerifyHashAsync(candidate, hash, ct);
+                return candidate;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                LoaderPlugin.Log.LogWarning($"Ignoring unusable runtime archive {candidate}: {ex.Message}");
+            }
+        }
+        return null;
+    }
+
+    private static bool TryFindRuntimeExecutable(string directory, string backend, out string? executable)
+    {
+        foreach (string candidate in Directory.GetFiles(directory, "llama-server.exe", SearchOption.AllDirectories))
+        {
+            string exeDirectory = Path.GetDirectoryName(candidate)!;
+            if (!RequiredRuntimeFiles.All(name => File.Exists(Path.Combine(exeDirectory, name)))) continue;
+            if (!Directory.GetFiles(exeDirectory, "ggml-cpu*.dll").Any()) continue;
+            if (backend == "vulkan" && !Directory.GetFiles(exeDirectory, "ggml-vulkan*.dll").Any()) continue;
+            executable = candidate;
+            return true;
+        }
+        executable = null;
+        return false;
     }
 
     internal static async Task<string> AcquireModelAsync(ModelRequest request, CancellationToken ct)
@@ -120,57 +177,67 @@ internal static class AssetManager
 
     private static async Task DownloadAsync(string url, string destination, LoaderState state,
         string label, string? sha256, CancellationToken ct, bool validateGguf = false)
+        => await DownloadAsync(new[] { url }, destination, state, label, sha256, ct, validateGguf);
+
+    private static async Task DownloadAsync(string[] urls, string destination, LoaderState state,
+        string label, string? sha256, CancellationToken ct, bool validateGguf = false)
     {
         using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("ULMLoader/0.1.0");
         string temporary = destination + ".partial";
-        for (int attempt = 1; ; attempt++)
+        Exception? lastError = null;
+        for (int source = 0; source < urls.Length; source++)
         {
-            try
+            for (int attempt = 1; attempt <= 3; attempt++)
             {
-                using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-                response.EnsureSuccessStatusCode();
-                long total = response.Content.Headers.ContentLength ?? -1;
-                await using (var input = await response.Content.ReadAsStreamAsync(ct))
-                await using (var output = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None,
-                                 81920, useAsync: true))
+                try
                 {
-                    var buffer = new byte[81920];
-                    long received = 0;
-                    long lastReport = -1;
-                    while (true)
+                    LoaderPlugin.Log.LogInfo($"{label} from {urls[source]} (source {source + 1}/{urls.Length}, attempt {attempt}/3)...");
+                    using var response = await client.GetAsync(urls[source], HttpCompletionOption.ResponseHeadersRead, ct);
+                    response.EnsureSuccessStatusCode();
+                    long total = response.Content.Headers.ContentLength ?? -1;
+                    await using (var input = await response.Content.ReadAsStreamAsync(ct))
+                    await using (var output = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None,
+                                     81920, useAsync: true))
                     {
-                        // A stalled connection must not trap the splash screen indefinitely.
-                        using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                        idle.CancelAfter(TimeSpan.FromSeconds(60));
-                        int count = await input.ReadAsync(buffer.AsMemory(), idle.Token);
-                        if (count == 0) break;
-                        await output.WriteAsync(buffer.AsMemory(0, count), ct);
-                        received += count;
-                        if (received - lastReport >= 1024 * 1024 || received == total)
+                        var buffer = new byte[81920];
+                        long received = 0;
+                        long lastReport = -1;
+                        while (true)
                         {
-                            lastReport = received;
-                            LocalModel.SetStatus(new(state, label, received, total));
+                            using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                            idle.CancelAfter(TimeSpan.FromSeconds(60));
+                            int count = await input.ReadAsync(buffer.AsMemory(), idle.Token);
+                            if (count == 0) break;
+                            await output.WriteAsync(buffer.AsMemory(0, count), ct);
+                            received += count;
+                            if (received - lastReport >= 1024 * 1024 || received == total)
+                            {
+                                lastReport = received;
+                                LocalModel.SetStatus(new(state, label, received, total));
+                            }
                         }
+                        if (total >= 0 && received != total) throw new IOException("Download ended before Content-Length.");
                     }
-                    if (total >= 0 && received != total) throw new IOException("Download ended before Content-Length.");
+                    await VerifyHashAsync(temporary, sha256, ct);
+                    if (validateGguf) await ValidateModelAsync(temporary, null, ct);
+                    ct.ThrowIfCancellationRequested();
+                    File.Move(temporary, destination, overwrite: true);
+                    return;
                 }
-                await VerifyHashAsync(temporary, sha256, ct);
-                if (validateGguf) await ValidateModelAsync(temporary, null, ct);
-                File.Move(temporary, destination, overwrite: true);
-                return;
-            }
-            catch (Exception ex) when (!ct.IsCancellationRequested && attempt < 3 &&
-                                       (ex is HttpRequestException or IOException or OperationCanceledException))
-            {
-                LoaderPlugin.Log.LogWarning($"Download attempt {attempt} failed: {ex.Message}");
-                await Task.Delay(TimeSpan.FromSeconds(attempt * 2), ct);
-            }
-            finally
-            {
-                if (File.Exists(temporary)) File.Delete(temporary);
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException or InvalidDataException)
+                {
+                    lastError = ex;
+                    LoaderPlugin.Log.LogWarning(
+                        $"Download failed from {urls[source]} (attempt {attempt}/3): {ex.Message}");
+                    try { if (File.Exists(temporary)) File.Delete(temporary); }
+                    catch (Exception cleanup) { LoaderPlugin.Log.LogWarning($"Could not remove partial download: {cleanup.Message}"); }
+                    if (attempt < 3) await Task.Delay(TimeSpan.FromSeconds(attempt * 2), ct);
+                }
             }
         }
+        throw new HttpRequestException($"Download failed from all {urls.Length} configured source(s).", lastError);
     }
 
     private static async Task ValidateModelAsync(string path, string? hash, CancellationToken ct)

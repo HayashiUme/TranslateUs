@@ -93,11 +93,14 @@ Backend = LocalAI
 |-----|---------|-------------|
 | `Runtime/Release` | `b12359` | Pinned llama.cpp release/nightly tag |
 | `Runtime/Backend` | `cpu` | `cpu` or `vulkan` on Windows x64 |
-| `Runtime/BaseUrl` | GitHub releases | Runtime download mirror base URL |
+| `Runtime/BaseUrl` | GitHub releases | Primary runtime download base URL |
+| `Runtime/FallbackBaseUrls` | *(empty)* | Optional semicolon-separated mirrors tried after the primary URL fails; archive SHA-256 is still verified |
 | `Inference/Threads` | `2` | CPU threads used for inference |
 | `Inference/ContextSize` | `4096` | KV cache context length |
 | `Inference/KvCacheTypeK` / `KvCacheTypeV` | `f16` | KV storage type (`f16`, `q8_0`, `q4_0`) |
 | `Inference/GpuLayers` | `0` | GPU offload layers; requires the Vulkan runtime |
+
+Downloads are written to `.partial` files and renamed only after completion and validation. Runtime extraction is considered complete only after `complete.txt` is written. Before downloading again, the loader checks ZIPs in the current checksum directory and the legacy release/backend directory, reusing them only after SHA-256 verification; partial or invalid archives are not reused. For a manual runtime download, place the official ZIP under `Application.persistentDataPath/ULMLoader/runtimes/b12359/cpu/` (or `vulkan/`) without renaming or extracting it.
 
 ### [Translation]
 

@@ -14,6 +14,7 @@ public sealed class LoaderPlugin : BasePlugin
     internal new static ManualLogSource Log = null!;
     internal static Harmony Harmony = null!;
     internal static ConfigEntry<string> RuntimeBaseUrl = null!;
+    internal static ConfigEntry<string> RuntimeFallbackBaseUrls = null!;
     internal static ConfigEntry<string> ModelPath = null!;
     internal static ConfigEntry<int> Threads = null!;
     internal static ConfigEntry<int> ContextSize = null!;
@@ -34,6 +35,8 @@ public sealed class LoaderPlugin : BasePlugin
         RuntimeBaseUrl = Config.Bind("Runtime", "BaseUrl",
             "https://github.com/ggml-org/llama.cpp/releases/download",
             "Base URL for llama.cpp release downloads.");
+        RuntimeFallbackBaseUrls = Config.Bind("Runtime", "FallbackBaseUrls", "",
+            "Optional semicolon-separated release base URLs tried after BaseUrl fails. SHA-256 is checked for every source.");
         ModelPath = Config.Bind("Model", "Path", "",
             "Optional path to an existing GGUF model. Empty downloads the registered model.");
         RuntimeRelease = Config.Bind("Runtime", "Release", "b12359",

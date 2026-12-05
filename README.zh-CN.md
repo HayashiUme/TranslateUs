@@ -93,11 +93,14 @@ Backend = LocalAI
 |-----|---------|-------------|
 | `Runtime/Release` | `b12359` | 固定使用的 llama.cpp 版本/构建标签 |
 | `Runtime/Backend` | `cpu` | Windows x64 的 `cpu` 或 `vulkan` 后端 |
-| `Runtime/BaseUrl` | GitHub releases | 运行库下载镜像基础地址 |
+| `Runtime/BaseUrl` | GitHub releases | 运行库主下载地址 |
+| `Runtime/FallbackBaseUrls` | *(空)* | 主地址失败后依次尝试的备用镜像，多个地址用分号分隔；仍会校验压缩包 SHA-256 |
 | `Inference/Threads` | `2` | 模型推理使用的 CPU 线程数 |
 | `Inference/ContextSize` | `4096` | KV 缓存上下文长度 |
 | `Inference/KvCacheTypeK` / `KvCacheTypeV` | `f16` | KV 存储类型(`f16`、`q8_0`、`q4_0`) |
 | `Inference/GpuLayers` | `0` | GPU offload 层数；需要 Vulkan 运行库 |
+
+下载先写入 `.partial` 文件，完成并通过校验后才改成正式文件名。运行库只有解压完成后才写入 `complete.txt`。再次下载前，Loader 会检查当前校验值目录和旧版的版本/后端目录中的 ZIP，仅在 SHA-256 校验通过后复用；未完成或损坏的压缩包不会复用。手动下载时，可将官方 ZIP 原样放入 `Application.persistentDataPath/ULMLoader/runtimes/b12359/cpu/`（或 `vulkan/`），无需重命名或解压。
 
 ### [Translation]
 

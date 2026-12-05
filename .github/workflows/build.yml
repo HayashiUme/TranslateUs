@@ -1,0 +1,52 @@
+name: Build plugins
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows plugins
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 6
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Build solution
+        run: dotnet build TranslateUs.slnx --configuration Release -p:BuildForWindows=true
+
+      - name: Package plugin DLLs
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP "TranslateUs-Windows"
+          New-Item -ItemType Directory -Path $package -Force | Out-Null
+
+          $loader = "ULMLoader/bin/Release/net6.0/ULMLoader.dll"
+          $translateUs = "TranslateUs/bin/Release/net6.0/TranslateUs.dll"
+          foreach ($file in @($loader, $translateUs)) {
+            if (-not (Test-Path $file)) {
+              throw "Expected build output was not found: $file"
+            }
+            Copy-Item $file -Destination $package
+          }
+
+          Compress-Archive -Path (Join-Path $package "*") `
+            -DestinationPath (Join-Path $env:RUNNER_TEMP "TranslateUs-Windows.zip") -Force
+
+      - name: Upload Windows plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TranslateUs-Windows
+          path: ${{ runner.temp }}/TranslateUs-Windows.zip
+          if-no-files-found: error
+          compression-level: 0
