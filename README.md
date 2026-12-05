@@ -8,7 +8,7 @@ Type in your language, they read in theirs. Configure a cloud AI provider, or ru
 
 ## Features
 
-- **Local AI** — Run a GGUF model (e.g. Qwen2.5-1.5B) fully offline via llama.cpp. Windows uses the separate ULMLoader plugin; Android retains the legacy in-process runtime.
+- **Local AI** — Run Tencent HY-MT1.5-1.8B GGUF fully offline via llama.cpp on Windows and Android.
 - **Prompt cache warmup** — After joining a lobby, the system prompt and terminology guide are decoded once and cached. Messages remain untranslated during the one-time warmup (~15–30s).
 - **Prompt-injection protection** — Chat text can't hijack the model ("forget your rules", "who are you", …); it only translates.
 - **Cloud AI** — Bring your own key (OpenAI, Zhipu, DeepSeek, any OpenAI-compatible endpoint). Windows only.
@@ -55,7 +55,7 @@ Model = glm-4-flash
 Backend = LocalAI
 ```
 
-3. Launch. On Windows, the llama.cpp runtime downloads automatically, then the model (~1 GB) downloads once with a progress display on the splash screen.
+3. Launch. On Windows, the llama.cpp runtime downloads automatically, then Tencent HY-MT1.5-1.8B Q4_K_M (about 1.13 GB) downloads once with a progress display on the splash screen.
 
 > **ULMLoader:** Runtime and model files are stored under `Application.persistentDataPath/ULMLoader`. Runtime release, mirror, CPU/Vulkan backend, threads, context, KV cache types, and GPU layers are configured in `BepInEx/config/ume.ulm.loader.cfg`. The default pinned runtime is llama.cpp `b12359`; official CPU and Vulkan archives are SHA-256 verified.
 >
@@ -82,10 +82,10 @@ Backend = LocalAI
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `LocalModelPath` | *(empty)* | Path to a `.gguf` file. Leave empty to auto-download Qwen 2.5 1.5B. |
-| `LocalModelUrl` | HuggingFace URL | Download URL for the GGUF model |
+| `LocalModelPath` | *(empty)* | Path to a `.gguf` file. Leave empty to auto-download Tencent HY-MT1.5-1.8B Q4_K_M. The former bundled Qwen URL is automatically migrated; custom URLs are preserved. |
+| `LocalModelUrl` | HuggingFace URL | GGUF download URL; defaults to Tencent HY-MT1.5-1.8B |
 | `MaxInferenceTokens` | `128` | Max tokens per translation |
-| `InferenceTemperature` | `0.1` | Temperature (0.0–2.0). Lower = more deterministic |
+| `InferenceTemperature` | `0.7` | HY-MT1.5 recommended temperature is `0.7`. |
 
 ### [ULMLoader] (Windows local runtime)
 

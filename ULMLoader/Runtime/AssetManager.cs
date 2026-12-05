@@ -50,11 +50,11 @@ internal static class AssetManager
         else
         {
             string[] baseUrls = new[] { LoaderPlugin.RuntimeBaseUrl.Value }
-            .Concat(LoaderPlugin.RuntimeFallbackBaseUrls.Value
-                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+                .Concat(LoaderPlugin.RuntimeFallbackBaseUrls.Value
+                    .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
             if (baseUrls.Length == 0)
                 throw new InvalidOperationException("Configure a runtime download BaseUrl in ULMLoader settings.");
             string[] urls = baseUrls.Select(baseUrl =>

@@ -87,7 +87,8 @@ public static class LocalModel
         {
             prompt, n_predict = options.MaxTokens, temperature = options.Temperature,
             stop = options.Stop ?? Array.Empty<string>(), cache_prompt = options.CachePrompt,
-            top_p = options.TopP, top_k = options.TopK, seed = options.Seed, id_slot = 0
+            top_p = options.TopP, top_k = options.TopK, seed = options.Seed,
+            repeat_penalty = options.RepeatPenalty, id_slot = 0
         }, false, cancellationToken);
     }
 
@@ -101,7 +102,8 @@ public static class LocalModel
             messages = messages.Select(m => new { role = m.Role, content = m.Content }),
             max_tokens = options.MaxTokens, temperature = options.Temperature,
             stop = options.Stop ?? Array.Empty<string>(), cache_prompt = options.CachePrompt,
-            top_p = options.TopP, top_k = options.TopK, seed = options.Seed, id_slot = 0, stream = false
+            top_p = options.TopP, top_k = options.TopK, seed = options.Seed,
+            repeat_penalty = options.RepeatPenalty, id_slot = 0, stream = false
         }, true, cancellationToken);
     }
 

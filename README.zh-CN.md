@@ -8,7 +8,7 @@
 
 ## 功能特性
 
-- **本地 AI** — 通过 llama.cpp 完全离线运行 GGUF 模型(例如 Qwen2.5-1.5B)。Windows 使用独立的 ULMLoader 插件；Android 暂时保留原有进程内运行时。
+- **本地 AI** — Windows 和 Android 均通过 llama.cpp 完全离线运行腾讯混元 HY-MT1.5-1.8B GGUF。
 - **提示词缓存预热** — 进入房间后,系统提示词和术语表只解码一次并缓存。首次预热(约 15–30 秒)期间消息暂不翻译,完成后即可使用本地模型。
 - **提示注入防护** — 聊天正文无法劫持模型(如"忘记你的规则""你是谁"等),模型只负责翻译。
 - **云端 AI** — 自带 Key(OpenAI、智谱、DeepSeek 或任意 OpenAI 兼容接口)。仅限 Windows。
@@ -55,7 +55,7 @@ Model = glm-4-flash
 Backend = LocalAI
 ```
 
-3. 启动游戏。Windows 会自动下载 llama.cpp 运行库和模型(约 1 GB),并在启动画面上显示进度。
+3. 启动游戏。Windows 会自动下载 llama.cpp 运行库和腾讯混元 HY-MT1.5-1.8B Q4_K_M 模型(约 1.13 GB),并在启动画面上显示进度。
 
 > **ULMLoader:** 运行库和模型存放在 `Application.persistentDataPath/ULMLoader`。运行库版本、镜像、CPU/Vulkan 后端、线程数、上下文、KV 缓存类型和 GPU 层数在 `BepInEx/config/ume.ulm.loader.cfg` 中配置。默认固定使用 llama.cpp `b12359`；官方 CPU 和 Vulkan 压缩包会进行 SHA-256 校验。
 >
@@ -82,10 +82,10 @@ Backend = LocalAI
 
 | 键 | 默认值 | 说明 |
 |-----|---------|-------------|
-| `LocalModelPath` | *(空)* | `.gguf` 模型文件路径。留空则自动下载 Qwen 2.5 1.5B。 |
-| `LocalModelUrl` | HuggingFace 链接 | GGUF 模型的下载地址 |
+| `LocalModelPath` | *(空)* | `.gguf` 模型文件路径。留空时自动下载腾讯混元 HY-MT1.5-1.8B Q4_K_M。旧版默认 Qwen 地址会自动迁移；自定义地址不会覆盖。 |
+| `LocalModelUrl` | HuggingFace 链接 | GGUF 模型下载地址，默认腾讯混元 HY-MT1.5-1.8B |
 | `MaxInferenceTokens` | `128` | 每次翻译生成的最大 token 数 |
-| `InferenceTemperature` | `0.1` | 温度(0.0–2.0)。越低越确定 |
+| `InferenceTemperature` | `0.7` | HY-MT1.5 官方推荐温度为 `0.7`。 |
 
 ### [ULMLoader](Windows 本地运行时)
 

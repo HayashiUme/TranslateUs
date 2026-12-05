@@ -21,7 +21,8 @@ public sealed record InferenceOptions(
     bool CachePrompt = false,
     float TopP = 0.9f,
     int TopK = 40,
-    int Seed = -1);
+    int Seed = -1,
+    float RepeatPenalty = 1.0f);
 
 public sealed record ChatMessage(string Role, string Content);
 

@@ -17,6 +17,11 @@ namespace TranslateUs
 #endif
     public class Main : BasePlugin
     {
+        private const string DefaultLocalModelUrl =
+            "https://huggingface.co/tencent/HY-MT1.5-1.8B-GGUF/resolve/main/HY-MT1.5-1.8B-Q4_K_M.gguf";
+        private const string FormerQwenModelUrl =
+            "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf";
+
         public static ManualLogSource Logger = null!;
         public static Harmony Harmony = null!;
 
@@ -138,8 +143,16 @@ namespace TranslateUs
             LocalModelUrl = Config.Bind(
                 "LocalAI",
                 "LocalModelUrl",
-                "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+                DefaultLocalModelUrl,
                 "Download URL for the GGUF model file when LocalModelPath is empty.");
+
+            // BepInEx keeps existing config values when defaults change. Move users who still
+            // have the old bundled default over to Hunyuan without overriding custom URLs.
+            if (LocalModelUrl.Value.Equals(FormerQwenModelUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                LocalModelUrl.Value = DefaultLocalModelUrl;
+                Logger.LogInfo("Migrated default local model URL from Qwen2.5 to Tencent HY-MT1.5-1.8B GGUF.");
+            }
 
             MaxInferenceTokens = Config.Bind(
                 "LocalAI",
@@ -150,7 +163,7 @@ namespace TranslateUs
             InferenceTemperature = Config.Bind(
                 "LocalAI",
                 "InferenceTemperature",
-                0.1f,
+                0.7f,
                 "Temperature for inference (0.0-2.0). Lower values produce more deterministic translations.");
 
 #if !WINDOWS
@@ -260,7 +273,7 @@ namespace TranslateUs
             if (Backend == BackendType.LocalAI)
             {
                 ULMLoader.API.LocalModel.Configure(new ModelRequest(
-                    "qwen2.5-1.5b-instruct-q4_k_m",
+                    "hy-mt1.5-1.8b-q4_k_m",
                     LocalModelUrl.Value,
                     string.IsNullOrWhiteSpace(LocalModelPath.Value) ? null : LocalModelPath.Value));
             }
