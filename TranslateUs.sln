@@ -1,0 +1,35 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TranslateUs", "TranslateUs\TranslateUs.csproj", "{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ULMLoader", "..\ULMLoader\ULMLoader.csproj", "{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Windows = Debug|Windows
+		Release|Windows = Release|Windows
+		Debug|Android = Debug|Android
+		Release|Android = Release|Android
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Debug|Windows.ActiveCfg = Debug|Windows
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Debug|Windows.Build.0 = Debug|Windows
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Release|Windows.ActiveCfg = Release|Windows
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Release|Windows.Build.0 = Release|Windows
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Debug|Android.ActiveCfg = Debug|Android
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Debug|Android.Build.0 = Debug|Android
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Release|Android.ActiveCfg = Release|Android
+		{C4BF90C3-2EF2-4E3C-9B72-5B3F0F623D7B}.Release|Android.Build.0 = Release|Android
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Debug|Windows.ActiveCfg = Debug|Any CPU
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Debug|Windows.Build.0 = Debug|Any CPU
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Release|Windows.ActiveCfg = Release|Any CPU
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Release|Windows.Build.0 = Release|Any CPU
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Debug|Android.ActiveCfg = Debug|Any CPU
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Release|Android.ActiveCfg = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
