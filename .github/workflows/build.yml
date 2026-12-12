@@ -4,36 +4,65 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform (push and pull requests build both)
+        required: true
+        type: choice
+        options:
+          - Both
+          - Windows
+          - Android
+        default: Both
 
 permissions:
   contents: read
 
 jobs:
-  build-windows:
-    name: Build Windows plugins
+  build:
+    name: Build ${{ matrix.platform }} plugins
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["Windows","Android"]' || inputs.platform == 'Both' && '["Windows","Android"]' || format('["{0}"]', inputs.platform)) }}
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          path: TranslateUs
 
-      - name: Set up .NET 6
+      - name: Check out ULMLoader dependency
+        uses: actions/checkout@v4
+        with:
+          repository: HayashiUme/ULMLoader
+          path: ULMLoader
+
+      - name: Set up .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 6.0.x
+          dotnet-version: 10.0.x
 
-      - name: Build solution
-        run: dotnet build TranslateUs.slnx --configuration Release -p:BuildForWindows=true
+      - name: Build selected platform
+        shell: pwsh
+        working-directory: TranslateUs
+        run: ./build.ps1 -Platform "${{ matrix.platform }}"
 
       - name: Package plugin DLLs
         shell: pwsh
+        working-directory: TranslateUs
         run: |
-          $package = Join-Path $env:RUNNER_TEMP "TranslateUs-Windows"
+          $platform = "${{ matrix.platform }}"
+          $package = Join-Path $env:RUNNER_TEMP "TranslateUs-$platform"
           New-Item -ItemType Directory -Path $package -Force | Out-Null
 
-          $loader = "ULMLoader/bin/Release/net6.0/ULMLoader.dll"
-          $translateUs = "TranslateUs/bin/Release/net6.0/TranslateUs.dll"
-          foreach ($file in @($loader, $translateUs)) {
+          $output = "../TranslateUsBuild/$platform/bin"
+          $files = @("$output/TranslateUs/Release/net6.0/TranslateUs.dll")
+          if ($platform -eq "Windows") {
+            $files += "$output/TranslateUs/Release/net6.0/ULMLoader.dll"
+          }
+          foreach ($file in $files) {
             if (-not (Test-Path $file)) {
               throw "Expected build output was not found: $file"
             }
@@ -41,12 +70,12 @@ jobs:
           }
 
           Compress-Archive -Path (Join-Path $package "*") `
-            -DestinationPath (Join-Path $env:RUNNER_TEMP "TranslateUs-Windows.zip") -Force
+            -DestinationPath (Join-Path $env:RUNNER_TEMP "TranslateUs-$platform.zip") -Force
 
-      - name: Upload Windows plugin artifact
+      - name: Upload selected platform artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TranslateUs-Windows
-          path: ${{ runner.temp }}/TranslateUs-Windows.zip
+          name: TranslateUs-${{ matrix.platform }}
+          path: ${{ runner.temp }}/TranslateUs-${{ matrix.platform }}.zip
           if-no-files-found: error
           compression-level: 0

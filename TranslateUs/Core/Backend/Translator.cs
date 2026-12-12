@@ -44,17 +44,10 @@ public class Translator
         switch (Main.Backend)
         {
             case BackendType.LocalAI:
-                if (!LocalAiBackend.Instance.IsCacheReady)
+                if (!LocalAiBackend.WarmupNotificationShown)
                 {
-                    if (!LocalAiBackend.Instance.IsWarmingUp)
-                        _ = LocalAiBackend.Instance.WarmupAsync(sourceLang, targetLang);
-
-                    if (!LocalAiBackend.WarmupNotificationShown)
-                    {
-                        LocalAiBackend.WarmupNotificationShown = true;
-                        ShowWarmupNotification();
-                    }
-                    return (originalMessage, originalMessage);
+                    LocalAiBackend.WarmupNotificationShown = true;
+                    ShowWarmupNotification();
                 }
 
                 try
@@ -99,17 +92,10 @@ public class Translator
         switch (Main.Backend)
         {
             case BackendType.LocalAI:
-                if (!LocalAiBackend.Instance.IsCacheReady)
+                if (!LocalAiBackend.WarmupNotificationShown)
                 {
-                    if (!LocalAiBackend.Instance.IsWarmingUp)
-                        _ = LocalAiBackend.Instance.WarmupAsync(sourceLang, targetLang);
-
-                    if (!LocalAiBackend.WarmupNotificationShown)
-                    {
-                        LocalAiBackend.WarmupNotificationShown = true;
-                        ShowWarmupNotification();
-                    }
-                    return messages.Select(m => (m, m)).ToList();
+                    LocalAiBackend.WarmupNotificationShown = true;
+                    ShowWarmupNotification();
                 }
 
                 try
@@ -412,7 +398,7 @@ public class Translator
 
             hud.Chat.AddChat(
                 PlayerControl.LocalPlayer,
-                "Local AI is preparing its prompt cache (15-30s). Messages will remain untranslated until it is ready.");
+                "Local AI is initializing its translation prompt. The first translation may take longer; later messages should be faster.");
             Main.Logger.LogInfo("[DIAG] Warmup notification shown in chat");
         }
         catch (Exception ex)

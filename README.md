@@ -29,6 +29,12 @@ Type in your language, they read in theirs. Configure a cloud AI provider, or ru
 
 ## Quick Start
 
+### Build
+
+Open `TranslateUs.sln` or `TranslateUs.slnx` in your IDE and select `Windows` or `Android` in the solution platform dropdown, alongside the standard `Debug` / `Release` configurations. Windows builds both plugins; Android builds TranslateUs only. Outputs and intermediate files are kept separately under the sibling `TranslateUsBuild/Windows/` and `TranslateUsBuild/Android/` folders.
+
+For Windows source builds, check out `https://github.com/HayashiUme/ULMLoader` into the sibling `ULMLoader` directory. Build with `dotnet build TranslateUs.sln -c Release -p:Platform=Android` (or `Windows`), or run `./build.ps1 -Platform Windows`.
+
 ### Cloud AI (Windows, better slang quality)
 
 1. Drop `TranslateUs.dll` into `BepInEx/plugins/`

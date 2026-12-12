@@ -1,6 +1,14 @@
 <Project>
   <PropertyGroup>
-    <!-- Windows is the primary build. Opt into the legacy Android path explicitly. -->
-    <BuildForWindows Condition="'$(BuildForWindows)' == ''">true</BuildForWindows>
+    <!-- Select the implementation and keep each platform's build outputs isolated. -->
+    <TranslateUsPlatform Condition="'$(TranslateUsPlatform)' == '' and '$(Platform)' == 'Android'">Android</TranslateUsPlatform>
+    <TranslateUsPlatform Condition="'$(TranslateUsPlatform)' == '' and '$(Platform)' == 'Windows'">Windows</TranslateUsPlatform>
+    <TranslateUsPlatform Condition="'$(TranslateUsPlatform)' == ''">Windows</TranslateUsPlatform>
+    <TranslateUsBuildRoot>$(MSBuildThisFileDirectory)..\TranslateUsBuild\$(TranslateUsPlatform)\</TranslateUsBuildRoot>
+    <BaseOutputPath Condition="'$(BaseOutputPath)' == ''">$(TranslateUsBuildRoot)bin\$(MSBuildProjectName)\</BaseOutputPath>
+    <BaseIntermediateOutputPath Condition="'$(BaseIntermediateOutputPath)' == ''">$(TranslateUsBuildRoot)obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <OutputPath>$(BaseOutputPath)$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)\</IntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

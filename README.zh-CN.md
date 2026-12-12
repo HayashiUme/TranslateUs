@@ -29,6 +29,12 @@
 
 ## 快速开始
 
+### 构建
+
+在 IDE 中打开 `TranslateUs.sln` 或 `TranslateUs.slnx`，在“解决方案平台”下拉框选择 `Windows` 或 `Android`，配置保留 `Debug` / `Release`。Windows 会输出 `TranslateUs.dll` 和 `ULMLoader.dll`；Android 只构建 TranslateUs。输出文件和中间文件分别放在仓库同级的 `TranslateUsBuild/Windows/` 和 `TranslateUsBuild/Android/` 目录。
+
+Windows 源码构建需要将 `https://github.com/HayashiUme/ULMLoader` 检出到仓库同级的 `ULMLoader` 目录。命令行使用 `dotnet build TranslateUs.sln -c Release -p:Platform=Android`（按需换成 `Windows`），也可以使用 `./build.ps1 -Platform Windows`。
+
 ### 云端 AI(Windows,俚语效果更好)
 
 1. 把 `TranslateUs.dll` 放进 `BepInEx/plugins/`
