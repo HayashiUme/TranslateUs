@@ -57,11 +57,11 @@ jobs:
           $package = Join-Path $env:RUNNER_TEMP "TranslateUs-$platform"
           New-Item -ItemType Directory -Path $package -Force | Out-Null
 
-          $output = "../TranslateUsBuild/$platform/bin"
-          $files = @("$output/TranslateUs/Release/net6.0/TranslateUs.dll")
-          if ($platform -eq "Windows") {
-            $files += "$output/TranslateUs/Release/net6.0/ULMLoader.dll"
-          }
+          $output = "../TranslateUsBuild/$platform/bin/TranslateUs/Release/net6.0"
+          $files = @(
+            "$output/TranslateUs.dll",
+            "$output/ULMLoader.dll"
+          )
           foreach ($file in $files) {
             if (-not (Test-Path $file)) {
               throw "Expected build output was not found: $file"

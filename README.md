@@ -9,7 +9,7 @@ Type in your language, they read in theirs. Configure a cloud AI provider, or ru
 ## Features
 
 - **Local AI** — Run Tencent HY-MT1.5-1.8B GGUF fully offline via llama.cpp on Windows and Android.
-- **Prompt caching** — On Windows, the first translation evaluates and caches the instructions and terminology guides. Later requests reuse the matching KV prefix without including previous chat messages. The first request, a change of translation direction/guidance, or a game restart can require processing the prefix again. Android retains its separate prompt-cache warmup.
+- **Prompt caching** — Both platforms evaluate the instructions and terminology guides once and reuse the matching prompt prefix without including previous chat messages. On Windows this uses the llama-server KV cache; on Android ULMLoader keeps a llama.cpp state snapshot of the prefix. The first request, a change of translation direction/guidance, or a game restart can require processing the prefix again.
 - **Prompt-injection protection** — Chat text can't hijack the model ("forget your rules", "who are you", …); it only translates.
 - **Cloud AI** — Bring your own key (OpenAI, Zhipu, DeepSeek, any OpenAI-compatible endpoint). Windows only.
 - **Auto-translate on send** — Type in your language, it sends in the lobby's language.
@@ -24,16 +24,16 @@ Type in your language, they read in theirs. Configure a cloud AI provider, or ru
 
 | Backend | Windows | Android |
 |---------|:-------:|:-------:|
-| Local AI (llama.cpp) | ✅ (ULMLoader) | ✅ (legacy) |
+| Local AI (llama.cpp) | ✅ (ULMLoader) | ✅ (ULMLoader) |
 | Cloud AI | ✅ | ❌ |
 
 ## Quick Start
 
 ### Build
 
-Open `TranslateUs.sln` or `TranslateUs.slnx` in your IDE and select `Windows` or `Android` in the solution platform dropdown, alongside the standard `Debug` / `Release` configurations. Windows builds both plugins; Android builds TranslateUs only. Outputs and intermediate files are kept separately under the sibling `TranslateUsBuild/Windows/` and `TranslateUsBuild/Android/` folders.
+Open `TranslateUs.sln` in your IDE and select `Windows` or `Android` in the solution platform dropdown, alongside the standard `Debug` / `Release` configurations. Both platforms build `TranslateUs.dll` and `ULMLoader.dll`. Outputs and intermediate files are kept separately under the sibling `TranslateUsBuild/Windows/` and `TranslateUsBuild/Android/` folders.
 
-For Windows source builds, check out `https://github.com/HayashiUme/ULMLoader` into the sibling `ULMLoader` directory. Build with `dotnet build TranslateUs.sln -c Release -p:Platform=Android` (or `Windows`), or run `./build.ps1 -Platform Windows`.
+Source builds on either platform require checking out `https://github.com/HayashiUme/ULMLoader` into the sibling `ULMLoader` directory. Build with `dotnet build TranslateUs.sln -c Release -p:Platform=Android` (or `Windows`), or run `./build.ps1 -Platform Windows`.
 
 ### Cloud AI (Windows, better slang quality)
 
@@ -53,7 +53,7 @@ Model = glm-4-flash
 
 ### Local AI (privacy-first, no internet — Windows & Android)
 
-1. On Windows, drop both `ULMLoader.dll` and `TranslateUs.dll` into `BepInEx/plugins/`. Android uses the legacy TranslateUs build.
+1. Drop both `ULMLoader.dll` and `TranslateUs.dll` into `BepInEx/plugins/` (required on both Windows and Android).
 2. Edit `BepInEx/config/ume.transalte.us.cfg`:
 
 ```ini
@@ -61,11 +61,11 @@ Model = glm-4-flash
 Backend = LocalAI
 ```
 
-3. Launch. On Windows, the llama.cpp runtime downloads automatically, then Tencent HY-MT1.5-1.8B Q4_K_M (about 1.13 GB) downloads once with a progress display on the splash screen.
+3. Launch. The llama.cpp runtime downloads automatically for the current platform (Windows x64 or Android ARM64), then Tencent HY-MT1.5-1.8B Q4_K_M (about 1.13 GB) downloads once with a progress display on the splash screen.
 
-> **ULMLoader:** Runtime and model files are stored under `Application.persistentDataPath/ULMLoader`. Runtime release, mirror, CPU/Vulkan backend, threads, context, KV cache types, and GPU layers are configured in `BepInEx/config/ume.ulm.loader.cfg`. The default pinned runtime is llama.cpp `b12359`; official CPU and Vulkan archives are SHA-256 verified.
+> **ULMLoader:** Runtime and model files are stored under `Application.persistentDataPath/ULMLoader`. Runtime release, mirror, CPU/Vulkan backend, threads, context, KV cache types, and GPU layers are configured in `BepInEx/config/ume.ulm.loader.cfg`. Windows defaults to pinned llama.cpp `b12359`; Android uses pinned `b10142` (ARM64 in-process runtime). Official archives are SHA-256 verified.
 >
-> **Android note:** Android builds are still handled by the legacy TranslateUs in-process runtime and are not part of the Windows ULMLoader migration.
+> **Android note:** Android uses the same ULMLoader plugin with an in-process llama.cpp runtime (`b10142` ARM64). The runtime archive, extracted `.so` files and CPU backends all live in `Application.persistentDataPath/llama-libs`. `Runtime/Backend`, `Inference/KvCacheTypeK/V` and `Inference/GpuLayers` are Windows-only.
 
 ## Configuration
 
@@ -93,20 +93,20 @@ Backend = LocalAI
 | `MaxInferenceTokens` | `128` | Max tokens per translation |
 | `InferenceTemperature` | `0.7` | HY-MT1.5 recommended temperature is `0.7`. |
 
-### [ULMLoader] (Windows local runtime)
+### [ULMLoader] (Windows and Android local runtime)
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `Runtime/Release` | `b12359` | Pinned llama.cpp release/nightly tag |
-| `Runtime/Backend` | `cpu` | `cpu` or `vulkan` on Windows x64 |
+| `Runtime/Release` | `b12359` | Pinned Windows llama.cpp release/nightly tag (Android uses pinned `b10142`) |
+| `Runtime/Backend` | `cpu` | `cpu` or `vulkan` on Windows x64 (Windows only) |
 | `Runtime/BaseUrl` | GitHub releases | Primary runtime download base URL |
 | `Runtime/FallbackBaseUrls` | *(empty)* | Optional semicolon-separated mirrors tried after the primary URL fails; archive SHA-256 is still verified |
 | `Inference/Threads` | `2` | CPU threads used for inference |
 | `Inference/ContextSize` | `4096` | KV cache context length |
-| `Inference/KvCacheTypeK` / `KvCacheTypeV` | `f16` | KV storage type (`f16`, `q8_0`, `q4_0`) |
-| `Inference/GpuLayers` | `0` | GPU offload layers; requires the Vulkan runtime |
+| `Inference/KvCacheTypeK` / `KvCacheTypeV` | `f16` | KV storage type (`f16`, `q8_0`, `q4_0`; Windows only) |
+| `Inference/GpuLayers` | `0` | GPU offload layers; requires the Vulkan runtime (Windows only) |
 
-Downloads are written to `.partial` files and renamed only after completion and validation. Runtime extraction is considered complete only after `complete.txt` is written. Before downloading again, the loader checks ZIPs in the current checksum directory and the legacy release/backend directory, reusing them only after SHA-256 verification; partial or invalid archives are not reused. For a manual runtime download, place the official ZIP under `Application.persistentDataPath/ULMLoader/runtimes/b12359/cpu/` (or `vulkan/`) without renaming or extracting it.
+Downloads are written to `.partial` files and renamed only after completion and validation. Runtime extraction is considered complete only after `complete.txt` is written. Before downloading again, the loader checks ZIPs in the current checksum directory and the legacy release/backend directory, reusing them only after SHA-256 verification; partial or invalid archives are not reused. For a manual runtime download, place the official ZIP under `Application.persistentDataPath/ULMLoader/runtimes/b12359/cpu/` (or `vulkan/`) without renaming or extracting it. On Android, place `llama-b10142-bin-android-arm64.tar.gz` as-is in `Application.persistentDataPath/llama-libs/` to skip the download; it is SHA-256 verified and extracted on first launch.
 
 ### [Translation]
 

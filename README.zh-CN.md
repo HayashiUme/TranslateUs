@@ -9,7 +9,7 @@
 ## 功能特性
 
 - **本地 AI** — Windows 和 Android 均通过 llama.cpp 完全离线运行腾讯混元 HY-MT1.5-1.8B GGUF。
-- **提示词缓存** — Windows 首次翻译会计算并缓存指令和术语表，后续请求复用相同前缀的 KV 缓存，不附带历史聊天。首次请求、切换翻译方向/提示词或重启游戏时可能需要重新计算前缀。Android 保留独立的提示词缓存预热流程。
+- **提示词缓存** — 两个平台都会在首次翻译时计算并缓存指令和术语表，后续请求复用相同前缀，不附带历史聊天。Windows 使用 llama-server 的 KV 缓存；Android 由 ULMLoader 保存前缀的 llama.cpp 状态快照。首次请求、切换翻译方向/提示词或重启游戏时可能需要重新计算前缀。
 - **提示注入防护** — 聊天正文无法劫持模型(如"忘记你的规则""你是谁"等),模型只负责翻译。
 - **云端 AI** — 自带 Key(OpenAI、智谱、DeepSeek 或任意 OpenAI 兼容接口)。仅限 Windows。
 - **发送即翻译** — 用你的语言打字,发送时自动转成房间语言。
@@ -24,16 +24,16 @@
 
 | 后端 | Windows | Android |
 |------|:-------:|:-------:|
-| 本地 AI(llama.cpp) | ✅ (ULMLoader) | ✅ (旧实现) |
+| 本地 AI(llama.cpp) | ✅ (ULMLoader) | ✅ (ULMLoader) |
 | 云端 AI | ✅ | ❌ |
 
 ## 快速开始
 
 ### 构建
 
-在 IDE 中打开 `TranslateUs.sln` 或 `TranslateUs.slnx`，在“解决方案平台”下拉框选择 `Windows` 或 `Android`，配置保留 `Debug` / `Release`。Windows 会输出 `TranslateUs.dll` 和 `ULMLoader.dll`；Android 只构建 TranslateUs。输出文件和中间文件分别放在仓库同级的 `TranslateUsBuild/Windows/` 和 `TranslateUsBuild/Android/` 目录。
+在 IDE 中打开 `TranslateUs.sln`，在“解决方案平台”下拉框选择 `Windows` 或 `Android`，配置保留 `Debug` / `Release`。两个平台都会输出 `TranslateUs.dll` 和 `ULMLoader.dll`。输出文件和中间文件分别放在仓库同级的 `TranslateUsBuild/Windows/` 和 `TranslateUsBuild/Android/` 目录。
 
-Windows 源码构建需要将 `https://github.com/HayashiUme/ULMLoader` 检出到仓库同级的 `ULMLoader` 目录。命令行使用 `dotnet build TranslateUs.sln -c Release -p:Platform=Android`（按需换成 `Windows`），也可以使用 `./build.ps1 -Platform Windows`。
+源码构建（Windows 和 Android）都需要将 `https://github.com/HayashiUme/ULMLoader` 检出到仓库同级的 `ULMLoader` 目录。命令行使用 `dotnet build TranslateUs.sln -c Release -p:Platform=Android`（按需换成 `Windows`），也可以使用 `./build.ps1 -Platform Windows`。
 
 ### 云端 AI(Windows,俚语效果更好)
 
@@ -53,7 +53,7 @@ Model = glm-4-flash
 
 ### 本地 AI(隐私优先、无需联网 —— Windows 和 Android)
 
-1. Windows 上把 `ULMLoader.dll` 和 `TranslateUs.dll` 都放进 `BepInEx/plugins/`。Android 使用旧版 TranslateUs 构建。
+1. 把 `ULMLoader.dll` 和 `TranslateUs.dll` 都放进 `BepInEx/plugins/`（Windows 和 Android 都需要）。
 2. 编辑 `BepInEx/config/ume.transalte.us.cfg`:
 
 ```ini
@@ -61,11 +61,11 @@ Model = glm-4-flash
 Backend = LocalAI
 ```
 
-3. 启动游戏。Windows 会自动下载 llama.cpp 运行库和腾讯混元 HY-MT1.5-1.8B Q4_K_M 模型(约 1.13 GB),并在启动画面上显示进度。
+3. 启动游戏。会自动下载当前平台对应的 llama.cpp 运行库（Windows x64 或 Android ARM64），再下载腾讯混元 HY-MT1.5-1.8B Q4_K_M 模型(约 1.13 GB)，并在启动画面上显示进度。
 
-> **ULMLoader:** 运行库和模型存放在 `Application.persistentDataPath/ULMLoader`。运行库版本、镜像、CPU/Vulkan 后端、线程数、上下文、KV 缓存类型和 GPU 层数在 `BepInEx/config/ume.ulm.loader.cfg` 中配置。默认固定使用 llama.cpp `b12359`；官方 CPU 和 Vulkan 压缩包会进行 SHA-256 校验。
+> **ULMLoader:** 运行库和模型存放在 `Application.persistentDataPath/ULMLoader`。运行库版本、镜像、CPU/Vulkan 后端、线程数、上下文、KV 缓存类型和 GPU 层数在 `BepInEx/config/ume.ulm.loader.cfg` 中配置。Windows 默认固定使用 llama.cpp `b12359`；Android 使用固定的 `b10142`（ARM64 进程内运行时）；官方压缩包会进行 SHA-256 校验。
 >
-> **Android 说明:** Android 仍由 TranslateUs 原有的进程内运行时负责，本次 Windows ULMLoader 拆分暂不涵盖 Android。
+> **Android 说明:** Android 使用同一个 ULMLoader 插件和进程内 llama.cpp 运行时（`b10142` ARM64）。运行库压缩包、解压出的 `.so` 文件和 CPU 后端都放在 `Application.persistentDataPath/llama-libs` 下。`Runtime/Backend`、`Inference/KvCacheTypeK/V` 和 `Inference/GpuLayers` 仅适用于 Windows。
 
 ## 配置
 
@@ -93,20 +93,20 @@ Backend = LocalAI
 | `MaxInferenceTokens` | `128` | 每次翻译生成的最大 token 数 |
 | `InferenceTemperature` | `0.7` | HY-MT1.5 官方推荐温度为 `0.7`。 |
 
-### [ULMLoader](Windows 本地运行时)
+### [ULMLoader](Windows / Android 本地运行时)
 
 | 键 | 默认值 | 说明 |
 |-----|---------|-------------|
-| `Runtime/Release` | `b12359` | 固定使用的 llama.cpp 版本/构建标签 |
-| `Runtime/Backend` | `cpu` | Windows x64 的 `cpu` 或 `vulkan` 后端 |
+| `Runtime/Release` | `b12359` | 固定使用的 Windows llama.cpp 版本/构建标签（Android 固定为 `b10142`） |
+| `Runtime/Backend` | `cpu` | Windows x64 的 `cpu` 或 `vulkan` 后端（仅 Windows） |
 | `Runtime/BaseUrl` | GitHub releases | 运行库主下载地址 |
 | `Runtime/FallbackBaseUrls` | *(空)* | 主地址失败后依次尝试的备用镜像，多个地址用分号分隔；仍会校验压缩包 SHA-256 |
 | `Inference/Threads` | `2` | 模型推理使用的 CPU 线程数 |
 | `Inference/ContextSize` | `4096` | KV 缓存上下文长度 |
-| `Inference/KvCacheTypeK` / `KvCacheTypeV` | `f16` | KV 存储类型(`f16`、`q8_0`、`q4_0`) |
-| `Inference/GpuLayers` | `0` | GPU offload 层数；需要 Vulkan 运行库 |
+| `Inference/KvCacheTypeK` / `KvCacheTypeV` | `f16` | KV 存储类型(`f16`、`q8_0`、`q4_0`，仅 Windows) |
+| `Inference/GpuLayers` | `0` | GPU offload 层数；需要 Vulkan 运行库（仅 Windows） |
 
-下载先写入 `.partial` 文件，完成并通过校验后才改成正式文件名。运行库只有解压完成后才写入 `complete.txt`。再次下载前，Loader 会检查当前校验值目录和旧版的版本/后端目录中的 ZIP，仅在 SHA-256 校验通过后复用；未完成或损坏的压缩包不会复用。手动下载时，可将官方 ZIP 原样放入 `Application.persistentDataPath/ULMLoader/runtimes/b12359/cpu/`（或 `vulkan/`），无需重命名或解压。
+下载先写入 `.partial` 文件，完成并通过校验后才改成正式文件名。运行库只有解压完成后才写入 `complete.txt`。再次下载前，Loader 会检查当前校验值目录和旧版的版本/后端目录中的 ZIP，仅在 SHA-256 校验通过后复用；未完成或损坏的压缩包不会复用。手动下载时，可将官方 ZIP 原样放入 `Application.persistentDataPath/ULMLoader/runtimes/b12359/cpu/`（或 `vulkan/`），无需重命名或解压。Android 可将 `llama-b10142-bin-android-arm64.tar.gz` 原样放入 `Application.persistentDataPath/llama-libs/` 跳过下载；仍会校验 SHA-256 并在首次启动时解压。
 
 ### [Translation]
 

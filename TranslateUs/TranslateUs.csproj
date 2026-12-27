@@ -10,21 +10,6 @@
     <PlatformTarget>AnyCPU</PlatformTarget>
   </PropertyGroup>
 
-  <!-- Windows delegates model loading to ULMLoader; Android retains the in-process runtime. -->
-  <PropertyGroup Condition="'$(TranslateUsPlatform)' == 'Windows'">
-    <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(TranslateUsPlatform)' == 'Windows'">
-    <Compile Remove="Core\Backend\LocalAiBackend.cs;Core\NativeLibraryManager.cs;Core\ModelManager.cs;Core\DownloadProgress.cs;Core\Utils\DownloadUtils.cs;Core\Utils\IoUtils.cs;Native\LlamaCppApi.cs;Patches\SplashManagerPatch.cs" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(TranslateUsPlatform)' == 'Android'">
-    <Compile Remove="Core\Backend\LoaderAiBackend.cs" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(TranslateUsPlatform)' == 'Windows'">
-    <Compile Remove="Core\Manager\ServerProcessManager.cs;Core\Manager\JobObjectHelper.cs" />
-  </ItemGroup>
-
   <ItemGroup>
     <PackageReference Include="AmongUs.GameLibs.Steam" Version="2026.9.29" />
     <PackageReference Include="BepInEx.IL2CPP.MSBuild" Version="2.1.0-rc.1">
@@ -41,7 +26,8 @@
     <EmbeddedResource Include="Resources\Terminology\Terminology_*.xml" />
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TranslateUsPlatform)' == 'Windows'">
+  <!-- Both platforms delegate runtime and model loading to ULMLoader. -->
+  <ItemGroup>
     <ProjectReference Include="..\..\ULMLoader\ULMLoader.csproj" />
   </ItemGroup>
 </Project>

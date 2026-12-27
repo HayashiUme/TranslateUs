@@ -27,7 +27,9 @@ Global
 		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Release|Windows.ActiveCfg = Release|Any CPU
 		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Release|Windows.Build.0 = Release|Any CPU
 		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Debug|Android.ActiveCfg = Debug|Any CPU
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Debug|Android.Build.0 = Debug|Any CPU
 		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Release|Android.ActiveCfg = Release|Any CPU
+		{C9D0BB5A-CBAA-4BD3-B3A0-7D70FCE28DA4}.Release|Android.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

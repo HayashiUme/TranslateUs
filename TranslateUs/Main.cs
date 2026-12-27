@@ -4,17 +4,13 @@ using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using TranslateUs.Core;
-#if WINDOWS
 using ULMLoader.API;
-#endif
 using UnityEngine;
 
 namespace TranslateUs
 {
-    [BepInPlugin("ume.transalte.us", "Translate Us", "1.3.0")]
-#if WINDOWS
+    [BepInPlugin("ume.transalte.us", "Translate Us", "1.4.0")]
     [BepInDependency("ume.ulm.loader", BepInDependency.DependencyFlags.HardDependency)]
-#endif
     public class Main : BasePlugin
     {
         private const string DefaultLocalModelUrl =
@@ -72,10 +68,6 @@ namespace TranslateUs
         /// </summary>
         public static ConfigEntry<string> LocalModelUrl { get; private set; } = null!;
 
-#if !WINDOWS
-        public static ConfigEntry<string> NativeLibUrl { get; private set; } = null!;
-#endif
-
         /// <summary>
         /// Maximum tokens to generate per translation request.
         /// </summary>
@@ -85,14 +77,6 @@ namespace TranslateUs
         /// Temperature for inference (0.0-2.0). Lower = more deterministic.
         /// </summary>
         public static ConfigEntry<float> InferenceTemperature { get; private set; } = null!;
-
-        /// <summary>
-        /// CPU threads for local model inference.
-        /// </summary>
-        public static ConfigEntry<int> InferenceThreads { get; private set; } = null!;
-
-        /// <summary>KV-cache context size for the local model.</summary>
-        public static ConfigEntry<int> ContextSize { get; private set; } = null!;
 
         public static ConfigEntry<string> TranslationBackend { get; private set; } = null!;
 
@@ -166,24 +150,6 @@ namespace TranslateUs
                 0.7f,
                 "Temperature for inference (0.0-2.0). Lower values produce more deterministic translations.");
 
-#if !WINDOWS
-            NativeLibUrl = Config.Bind("LocalAI", "NativeLibUrl",
-                "https://github.com/ggerganov/llama.cpp/releases/download",
-                "Base URL for llama.cpp runtime downloads.");
-            InferenceThreads = Config.Bind(
-                "LocalAI",
-                "InferenceThreads",
-                2,
-                "CPU threads for local model inference. Keep low (2-4) to avoid frame drops.");
-
-            ContextSize = Config.Bind(
-                "LocalAI",
-                "ContextSize",
-                4096,
-                "KV-cache context size in tokens. Larger values allow longer prompts " +
-                "(terminology guides + system prompt) but use more memory. 4096 is a safe default.");
-#endif
-
             ApiKey = Config.Bind(
                 "Cloud AI",
                 "ApiKey",
@@ -229,7 +195,7 @@ namespace TranslateUs
             {
                 Backend = BackendType.LocalAI;
                 Logger.LogInfo("Using LOCAL AI translation (GGUF model)");
-                // SplashManagerPatch handles init during splash screen on all platforms
+                // ULMLoader loads the runtime/model during the splash screen on all platforms
             }
             else if (choice == "CloudAI")
             {
@@ -250,7 +216,7 @@ namespace TranslateUs
                 {
                     Backend = BackendType.LocalAI;
                     Logger.LogInfo("Auto → LOCAL AI (UseLocalAI=true)");
-                    // SplashManagerPatch handles init during splash screen on all platforms
+                    // ULMLoader loads the runtime/model during the splash screen on all platforms
                 }
                 else if (isAndroid)
                 {
@@ -269,49 +235,18 @@ namespace TranslateUs
                 }
             }
 
-#if WINDOWS
             if (Backend == BackendType.LocalAI)
             {
-                ULMLoader.API.LocalModel.Configure(new ModelRequest(
+                LocalModel.Configure(new ModelRequest(
                     "hy-mt1.5-1.8b-q4_k_m",
                     LocalModelUrl.Value,
                     string.IsNullOrWhiteSpace(LocalModelPath.Value) ? null : LocalModelPath.Value));
             }
-#endif
 
             Harmony = new Harmony("ume.transalte.us");
             Harmony.PatchAll();
 
-            // Android retains its legacy in-process runtime cleanup.
-            // Some IL2CPP runtimes (e.g. stripped Android builds) cannot unstrip
-            // Application.add_quitting; losing quit cleanup is preferable to failing the plugin load.
-            try
-            {
-                Application.add_quitting(new System.Action(OnGameQuit));
-            }
-            catch (NotSupportedException ex)
-            {
-                Logger.LogWarning($"Quit cleanup hook unavailable on this runtime: {ex.Message}");
-            }
-
             Logger.LogInfo("=== Loaded Translate Us v1.3.0 ===");
-        }
-
-        private static void OnGameQuit()
-        {
-            try
-            {
-                Logger.LogInfo("[Main] Game quitting — cleaning up LocalAI...");
-#if !WINDOWS
-                LocalAiBackend.Instance.Dispose();
-                Core.Manager.ServerProcessManager.KillAll();
-#endif
-                Logger.LogInfo("[Main] Cleanup complete.");
-            }
-            catch (Exception ex)
-            {
-                Logger.LogWarning($"[Main] Cleanup error (ignored): {ex.Message}");
-            }
         }
 
     }

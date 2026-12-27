@@ -34,8 +34,7 @@ public sealed class LocalAiBackend : IDisposable
         if (!IsReady) return null;
         try
         {
-            string? result = await LocalModel.ChatAsync(new[]
-                { new ChatMessage("user", prefix + suffix) },
+            string? result = await LocalModel.TranslateAsync(prefix, suffix,
                 new(MaxTokens: maxTokens, Temperature: temperature,
                     Stop: new[] { "<｜hy_place▁holder▁no▁2｜>" },
                     // Only the matching prefix is reused; each request still contains one fresh message.
@@ -60,8 +59,7 @@ public sealed class LocalAiBackend : IDisposable
                 Translator.GetClientLanguageName(sourceLang), Translator.GetClientLanguageName(targetLang),
                 SlangCache.Get(sourceLang), SlangCache.Get(targetLang));
             using var ct = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            await LocalModel.ChatAsync(new[]
-                { new ChatMessage("user", prefix + PromptBuilder.BuildLocalModelSuffix("Hello")) },
+            await LocalModel.TranslateAsync(prefix, PromptBuilder.BuildLocalModelSuffix("Hello"),
                 new(MaxTokens: 8, Temperature: 0.7f, Stop: new[] { "<｜hy_place▁holder▁no▁2｜>" },
                     CachePrompt: true, TopP: 0.6f, TopK: 20, RepeatPenalty: 1.05f), ct.Token);
             Main.Logger.LogInfo("[LocalAI] Prompt cache warmup request complete.");

@@ -30,10 +30,8 @@ if (-not (Test-Path $translateUs)) {
 }
 
 Write-Host "TranslateUs plugin: $translateUs"
-if ($Platform -eq "Windows") {
-    $loader = Join-Path $outputDirectory "ULMLoader.dll"
-    if (-not (Test-Path $loader)) {
-        throw "Windows build succeeded but ULMLoader was not found: $loader"
-    }
-    Write-Host "ULMLoader plugin: $loader"
+$loader = Join-Path $outputDirectory "ULMLoader.dll"
+if (-not (Test-Path $loader)) {
+    throw "Build succeeded but ULMLoader was not found: $loader"
 }
+Write-Host "ULMLoader plugin: $loader"
