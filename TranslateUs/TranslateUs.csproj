@@ -16,7 +16,6 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TranslateUsPlatform)' == 'Windows'">
-    <ProjectReference Include="..\..\ULMLoader\ULMLoader.csproj" />
     <Compile Remove="Core\Backend\LocalAiBackend.cs;Core\NativeLibraryManager.cs;Core\ModelManager.cs;Core\DownloadProgress.cs;Core\Utils\DownloadUtils.cs;Core\Utils\IoUtils.cs;Native\LlamaCppApi.cs;Patches\SplashManagerPatch.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(TranslateUsPlatform)' == 'Android'">
@@ -40,5 +39,9 @@
     <EmbeddedResource Include="Resources\Stop.png" />
     <EmbeddedResource Include="Resources\Resume.png" />
     <EmbeddedResource Include="Resources\Terminology\Terminology_*.xml" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TranslateUsPlatform)' == 'Windows'">
+    <ProjectReference Include="..\..\ULMLoader\ULMLoader.csproj" />
   </ItemGroup>
 </Project>

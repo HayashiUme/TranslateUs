@@ -283,7 +283,16 @@ namespace TranslateUs
             Harmony.PatchAll();
 
             // Android retains its legacy in-process runtime cleanup.
-            Application.add_quitting(new System.Action(OnGameQuit));
+            // Some IL2CPP runtimes (e.g. stripped Android builds) cannot unstrip
+            // Application.add_quitting; losing quit cleanup is preferable to failing the plugin load.
+            try
+            {
+                Application.add_quitting(new System.Action(OnGameQuit));
+            }
+            catch (NotSupportedException ex)
+            {
+                Logger.LogWarning($"Quit cleanup hook unavailable on this runtime: {ex.Message}");
+            }
 
             Logger.LogInfo("=== Loaded Translate Us v1.3.0 ===");
         }
